@@ -200,8 +200,26 @@ namespace detail {
         return pv;
     }
 
+    // Adding one to |v| for the derivative can round up to the next integer.
+    // In that case the recurrence starts at order zero, but the requested
+    // sequence starts at order +/-1. Keep the extra term outside the caller's
+    // buffer so the recurrence and its normalization are unchanged.
     template <typename T>
-    void pbdv(T x, T v, T *dv, T *dp, T *pdf, T *pdd) {
+    struct par_cyl_sequence {
+        T *data;
+        bool skip_zero;
+        T zero{};
+
+        T &operator[](int k) {
+            if (!skip_zero) {
+                return data[k];
+            }
+            return k == 0 ? zero : data[k - 1];
+        }
+    };
+
+    template <typename T>
+    void pbdv(T x, T v, T *dv_out, T *dp_out, T *pdf, T *pdd) {
 
         // ====================================================
         // Purpose: Compute parabolic cylinder functions Dv(x)
@@ -228,6 +246,8 @@ namespace detail {
         nv = (int)v;
         v0 = v - nv;
         na = abs(nv);
+        const bool skip_zero = na - 1 > abs((int)vh);
+        par_cyl_sequence<T> dv{dv_out, skip_zero}, dp{dp_out, skip_zero};
         ep = exp(-0.25 * x * x);
         ja = 0;
         if (na >= 1) {
@@ -334,7 +354,7 @@ namespace detail {
     }
 
     template <typename T>
-    void pbvv(T x, T v, T *vv, T *vp, T *pvf, T *pvd) {
+    void pbvv(T x, T v, T *vv_out, T *vp_out, T *pvf, T *pvd) {
 
         // ===================================================
         // Purpose: Compute parabolic cylinder functions Vv(x)
@@ -363,6 +383,8 @@ namespace detail {
         nv = (int)v;
         v0 = v - nv;
         na = abs(nv);
+        const bool skip_zero = na - 1 > abs((int)vh);
+        par_cyl_sequence<T> vv{vv_out, skip_zero}, vp{vp_out, skip_zero};
         qe = exp(0.25 * x * x);
         q2p = sqrt(2.0 / pi);
         ja = 0;

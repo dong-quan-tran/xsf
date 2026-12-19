@@ -120,3 +120,25 @@ TEST_CASE("pbwa accuracy float", "[pbwa][xsf_tests]") {
     CHECK(error_f <= rtol);
     CHECK(error_d <= rtol);
 }
+
+TEST_CASE("pbdv and pbvv sequences just below an integer", "[pbdv][pbvv][xsf_tests]") {
+    // scipy/scipy#27240: rounding v + 1 must not insert an extra order at the front.
+    const double order = GENERATE(-2.0, -1.0, 1.0, 2.0);
+    const double v = std::nextafter(order, 0.0);
+    const double x = GENERATE(-2.0, 0.1, 2.0, 8.0);
+    const int n = static_cast<int>(std::abs(order));
+    CAPTURE(v, x);
+
+    for (auto sequence : {xsf::detail::pbdv<double>, xsf::detail::pbvv<double>}) {
+        double values[4]{}, derivatives[4]{}, ref[4], ref_derivatives[4], f, d;
+        sequence(x, order, ref, ref_derivatives, &f, &d);
+        sequence(x, v, values, derivatives, &f, &d);
+        for (int i = 0; i < n; ++i) {
+            CHECK(values[i] == ref[i + 1]);
+            CHECK(derivatives[i] == ref_derivatives[i + 1]);
+        }
+        CHECK(values[n + 1] == 0.0);
+        CHECK(f == values[n - 1]);
+        CHECK(d == derivatives[n - 1]);
+    }
+}
